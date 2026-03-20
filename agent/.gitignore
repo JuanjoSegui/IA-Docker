@@ -1,0 +1,79 @@
+# ============================================
+# LLM Models - Large files, not for version control
+# Keep the models/ folder structure but ignore all model files
+# ============================================
+models/*.gguf
+models/**/*.gguf
+!models/.gitkeep
+
+# ============================================
+# Environment and Secrets
+# ============================================
+.env
+.env.local
+.env.*.local
+
+# ============================================
+# Python
+# ============================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+.venv/
+venv/
+ENV/
+env/
+.vscode/
+.idea/
+
+# ============================================
+# Docker and Services
+# ============================================
+# OpenWebUI cache and data (regenerated on startup)
+openwebui/cache/
+# Qdrant vector database storage (regenerated)
+storage/
+# Redis data
+redis-data/
+
+# ============================================
+# IDE and Editor
+# ============================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# ============================================
+# Logs
+# ============================================
+*.log
+logs/
+
+# ============================================
+# OS
+# ============================================
+.DS_Store
+Thumbs.db

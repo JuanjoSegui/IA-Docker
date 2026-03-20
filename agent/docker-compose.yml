@@ -1,0 +1,138 @@
+
+services:
+
+  # FastAPI RAG proxy
+  rag-api:
+    build:
+      context: ./rag-api
+    container_name: rag-api
+    volumes:
+      - ./rag-api:/app
+      - ./models:/models
+    working_dir: /app
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8003:8000"
+    env_file:
+      - .env
+    depends_on:
+      - llama
+      - embeddings
+      - reranker
+      - qdrant
+      - semantic-cache
+    restart: unless-stopped
+
+  # OpenWebUI conectado al RAG API
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: openwebui
+    ports:
+      - "3000:8080"
+    env_file:
+      - .env
+    environment:
+      - ENV=dev
+      - OPENAI_API_BASE_URL=http://rag-api:8000
+      - OPENAI_API_KEY=
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+      - OLLAMA_API_BASE_URL=http://host.docker.internal:11434/api
+      - ENABLE_OLLAMA_API=true
+    volumes:
+      - ./openwebui:/app/backend/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # Llama server
+  llama:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    container_name: llama-server
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./models:/models
+    env_file:
+      - .env
+    command: >
+      --model ${MODEL_PATH}
+      --host 0.0.0.0
+      --port 8000
+      --gpu-layers ${GPU_LAYERS}
+      --threads ${LLM_THREADS}
+      --no-mmap
+      --ctx-size ${CTX_SIZE}
+      --mlock                           
+    runtime: nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # Embeddings
+  embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
+    container_name: embeddings
+    env_file:
+      - .env
+    environment:
+      - MODEL_ID=${EMBED_MODEL}
+      - MAX_BATCH_TOKENS=8192
+    ports:
+      - "${EMBED_PORT}:80"
+    restart: unless-stopped
+
+  # Reranker (opcional)
+  reranker:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
+    container_name: reranker
+    env_file:
+      - .env
+    environment:
+      - MODEL_ID=${RERANK_MODEL}
+    ports:
+      - "${RERANK_PORT}:80"
+    restart: unless-stopped
+
+  # Vector DB
+  qdrant:
+    image: qdrant/qdrant
+    container_name: qdrant
+    volumes:
+      - ./storage:/qdrant/storage
+      - /mnt/nvme/qdrant-cache:/qdrant/snapshots
+    ports:
+      - "${QDRANT_PORT}:6333"
+    restart: unless-stopped
+
+  # Redis cache semántica
+  semantic-cache:
+    image: redis:7
+    container_name: semantic-cache
+    ports:
+      - "${REDIS_PORT}:6379"
+    volumes:
+      - /mnt/nvme/redis-cache:/data
+    command: >
+      redis-server
+      --maxmemory ${REDIS_MEMORY}
+      --maxmemory-policy allkeys-lru
+    restart: unless-stopped
+
+  # Watcher RAG para indexar repos locales
+  rag-watcher:
+    build:
+      context: ./scripts
+    container_name: rag-watcher
+    volumes:
+      - ./rag-data:/rag-data
+    depends_on:
+      - embeddings
+      - qdrant
+    env_file:
+      - .env
+    restart: unless-stopped
