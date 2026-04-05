@@ -172,41 +172,15 @@ async def proxy_chat(payload: Dict[str, Any], stream: bool):
 # Endpoint requerido por OpenWebUI
 @app.get("/v1/models")
 async def list_models():
-    models = []
-
-    # Buscar modelo sharded
-    first_shard = None
-    for path in glob.glob("/models/*-00001-of-*.gguf"):
-        if path:
-            first_shard = path
-            break
-
-    if first_shard:
-        name = os.path.basename(first_shard).split('-00001-of-')[0]
-        models.append({
-            "id": name,
-            "object": "model",
-            "owned_by": "local"
-        })
-    else:
-        for path in sorted(glob.glob("/models/*.gguf")):
-            name = os.path.basename(path).replace('.gguf', '')
-            models.append({
-                "id": name,
-                "object": "model",
-                "owned_by": "local"
-            })
-
-    if not models:
-        models = [{
-            "id": "qwen-coder",
-            "object": "model",
-            "owned_by": "local"
-        }]
-
     return {
         "object": "list",
-        "data": models
+        "data": [
+            {
+                "id": os.environ.get("MODEL_NAME", "llama-server"),
+                "object": "model",
+                "owned_by": "local"
+            }
+        ]
     }
 
 @app.post("/v1/chat/completions")

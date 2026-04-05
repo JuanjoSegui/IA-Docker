@@ -1,4 +1,4 @@
-# RAG Agent with Qwen3-Coder - Local AI Setup
+# RAG Agent Local AI Setup
 
 A complete Docker-based RAG (Retrieval-Augmented Generation) agent powered by Qwen3-Coder and CUDA acceleration, with OpenWebUI frontend and semantic caching.
 

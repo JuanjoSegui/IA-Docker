@@ -5,7 +5,10 @@
 models/*.gguf
 models/**/*.gguf
 !models/.gitkeep
-
+rag_data/**
+pruebas
+agent/openwebui/webui.db
+agent/openwebui/vector_db/chroma.sqlite3
 # ============================================
 # Environment and Secrets
 # ============================================
