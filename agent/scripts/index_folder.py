@@ -10,7 +10,7 @@ import uuid
 
 EMBED_URL = os.environ.get("EMBED_URL", "http://embeddings:80/embed")
 QDRANT_URL = os.environ.get("QDRANT_URL", "http://qdrant:6333")
-COLLECTION = os.environ.get("QDRANT_COLLECTION", "knowledge")
+COLLECTION = os.environ.get("RAG_COLLECTION") or os.environ.get("QDRANT_COLLECTION", "knowledge")  # la misma que lee rag-api
 REQUEST_TIMEOUT = float(os.environ.get("REQUEST_TIMEOUT", "60"))
 
 client = QdrantClient(url=QDRANT_URL)

@@ -291,6 +291,28 @@ docker-compose up -d --build
 
 ---
 
+## Qwen4-35B-A3B en una V100 (rama `qwen4-v100`)
+
+Qwen4-35B-A3B es un MoE: 35B de parámetros en total y ~3B activos por token. Por eso corre bien en GPUs de servidor antiguas.
+
+1. Descarga el modelo:
+   ```bash
+   huggingface-cli download unsloth/Qwen4-35B-A3B-GGUF --include "*UD-Q4_K_M*" --local-dir agent/models/
+   ```
+2. En `.env` (parte de `.env.example`):
+   - `GPU_LAYERS=99` y `CPU_MOE`: 0 en una V100 de 32 GB. En 16 GB (V100 o P100), empieza en 20 y bájalo mientras no dé error de memoria. Los expertos que no caben se ejecutan en la CPU.
+   - `EMBED_MODEL=BAAI/bge-m3` y `RERANK_MODEL=BAAI/bge-reranker-v2-m3`: multilingües, para documentos y preguntas en español.
+   - `RAG_COLLECTION=knowledge_m3`: con un modelo de embeddings nuevo **hay que reindexar** (vuelve a dejar los documentos en `rag-data/`).
+3. `docker compose up -d --build`
+
+Novedades respecto a la versión de la P100:
+- **El reranker se usa de verdad**: se piden `RAG_TOP_K` (20) fragmentos a Qdrant y el reranker se queda con los `RERANK_TOP_N` (5) mejores.
+- Cada fragmento lleva su **fuente**, y el modelo la cita.
+- El indexador y la API leen **la misma colección** (`RAG_COLLECTION`).
+- llama-server arranca con `--jinja` (la plantilla de chat de Qwen4) y `--n-cpu-moe`.
+
+---
+
 ## 📝 License
 
 This project uses models and services from Hugging Face and Qwen. Respect their licenses.

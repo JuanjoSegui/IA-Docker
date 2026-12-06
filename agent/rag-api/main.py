@@ -26,7 +26,8 @@ QDRANT_URL = f"http://{os.environ.get('QDRANT_HOST', 'qdrant')}:6333"
 REDIS_HOST = os.environ.get('REDIS_HOST', 'semantic-cache')
 REDIS_PORT = int(os.environ.get('REDIS_PORT', 6379))
 RAG_COLLECTION = os.environ.get("RAG_COLLECTION", "knowledge")
-RAG_TOP_K = int(os.environ.get("RAG_TOP_K", "5"))
+RAG_TOP_K = int(os.environ.get("RAG_TOP_K", "20"))        # candidatos que se piden a Qdrant
+RERANK_TOP_N = int(os.environ.get("RERANK_TOP_N", "5"))   # los que se quedan tras el reranker
 REQUEST_TIMEOUT = float(os.environ.get("REQUEST_TIMEOUT", "60"))
 
 def openai_error(message: str, status: int = 400, code: str = "invalid_request_error") -> JSONResponse:
@@ -78,6 +79,23 @@ def extract_last_user_message(messages: Any) -> str:
     return ""
 
 
+async def rerank(client: httpx.AsyncClient, query: str, candidatos: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    """Reordena los candidatos de Qdrant con el reranker (TEI /rerank) y se queda con los RERANK_TOP_N mejores.
+    Si el reranker falla, devuelve los primeros de Qdrant tal cual."""
+    if len(candidatos) <= 1:
+        return candidatos
+    try:
+        r = await client.post(
+            f"{RERANK_URL}/rerank",
+            json={"query": query, "texts": [c["text"] for c in candidatos], "truncate": True},
+        )
+        r.raise_for_status()
+        orden = sorted(r.json(), key=lambda x: x.get("score", 0), reverse=True)
+        return [candidatos[x["index"]] for x in orden[:RERANK_TOP_N] if 0 <= x.get("index", -1) < len(candidatos)]
+    except Exception:
+        return candidatos[:RERANK_TOP_N]
+
+
 async def build_rag_context(user_message: str) -> str:
     if not user_message.strip():
         return ""
@@ -108,7 +126,7 @@ async def build_rag_context(user_message: str) -> str:
             if not isinstance(search_result, list):
                 return ""
 
-            context_parts: List[str] = []
+            candidatos: List[Dict[str, str]] = []
             for hit in search_result:
                 if not isinstance(hit, dict):
                     continue
@@ -117,9 +135,12 @@ async def build_rag_context(user_message: str) -> str:
                     continue
                 text = payload.get("text", "")
                 if isinstance(text, str) and text.strip():
-                    context_parts.append(text)
+                    candidatos.append({"text": text, "source": str(payload.get("source", ""))})
 
-            return "\n".join(context_parts)
+            elegidos = await rerank(client, user_message, candidatos)
+            return "\n\n".join(
+                f"[Fuente: {os.path.basename(c['source']) or 'desconocida'}]\n{c['text']}" for c in elegidos
+            )
     except Exception:
         # Si falla RAG, continuamos sin contexto para no romper clientes.
         return ""
@@ -133,7 +154,7 @@ def prepend_context_system_message(messages: Any, context: str) -> List[Dict[str
     if context.strip():
         system_prompt = (
             "Usa la siguiente informacion como contexto para responder de forma precisa.\n"
-            "Si no alcanza, dilo claramente.\n\n"
+            "Cita entre corchetes la fuente de lo que uses. Si no alcanza, dilo claramente.\n\n"
             f"{context}\n"
         )
         final_messages.insert(0, {"role": "system", "content": system_prompt})

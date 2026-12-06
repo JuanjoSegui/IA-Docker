@@ -59,10 +59,13 @@ services:
       --host 0.0.0.0
       --port 8000
       --gpu-layers ${GPU_LAYERS}
+      --n-cpu-moe ${CPU_MOE:-0}
       --threads ${LLM_THREADS}
       --no-mmap
       --ctx-size ${CTX_SIZE}
-      --mlock                           
+      --jinja
+      --mlock
+      ${LLAMA_EXTRA_ARGS:-}
     runtime: nvidia
     deploy:
       resources:
